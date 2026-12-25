@@ -7,16 +7,27 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>ورد</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&display=swap">
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab;
            -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   canvas:active { cursor: grabbing; }
+  #note { position: fixed; inset: auto 0 0; margin: 0; padding: 48px 20px calc(26px + env(safe-area-inset-bottom)); text-align: center;
+          pointer-events: none; color: #ffd3de; background: linear-gradient(transparent, #000d 42%); font-family: 'Aref Ruqaa', 'Geeza Pro', serif;
+          text-shadow: 0 0 18px #ff5f9166; animation: appear 2.4s ease-out 5s both; }
+  #note span { display: block; font-size: clamp(22px, 6.6vw, 34px); line-height: 1.6; text-wrap: balance; }
+  #note .en { font-size: clamp(17px, 4.8vw, 24px); color: #f0a3b8; }
+  @keyframes appear { from { opacity: 0; transform: translateY(10px); } }
+  @media (prefers-reduced-motion: reduce) { #note { animation: none; } }
   #msg { position: fixed; inset: 0; display: none; place-items: center; color: #e9b4c2; font: 18px/1.7 system-ui, sans-serif; text-align: center; padding: 24px; }
 </style>
 </head>
 <body>
 <canvas id="c" role="img" aria-label="باقة ورد وردية ثلاثية الأبعاد مرسومة بالحروف، وحولها فراشة زرقاء"></canvas>
+<p id="note"><span>وردتي دائما داليا "دلولتي"❤️</span><span class="en" lang="en" dir="ltr">i love you ...</span></p>
 <p id="msg">متصفحك ما يدعم عرض الباقة. جرّب تحديثه أو افتح الصفحة من متصفح ثاني.</p>
 <script>
 (() => {
@@ -37,8 +48,8 @@ const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1
 const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
 
 /* Materials; each one is written with its own word. */
-const PAPER = 1, ROSE = 2, LILY = 3, LEAF = 4, RIBBON = 5, STEM = 6, ANTHER = 7, WING = 8, BODY = 9, DUST = 10;
-const WORDS = ['', 'paper ', 'rose', 'lily&bloom', 'leaf', 'ribbon', 'lily', 'bloom', 'morpho&fly', 'fly', '.*+'];
+const PAPER = 1, ROSE = 2, LILY = 3, LEAF = 4, RIBBON = 5, STEM = 6, ANTHER = 7, WING = 8, BODY = 9, DUST = 10, DAHLIA = 11;
+const WORDS = ['', 'paper ', 'rose', 'lily&bloom', 'leaf', 'ribbon', 'lily', 'bloom', 'morpho&fly', 'fly', '.*+', 'dahlia'];
 
 /* ---------- geometry: every surface is a (u,v) grid ---------- */
 const V = [], I = [], STRIDE = 14;
@@ -112,6 +123,18 @@ function lily(dir, L, birth) {
   }
   tube(v => f(o, L * 0.1 * v * v, 0, L * (0.05 + 0.92 * v)), v => L * (v > 0.9 ? 0.045 : 0.02), STEM, o, birth, 0.9, 10);
 }
+function dahlia(dir, S, birth) {
+  const f = frame(dir, rnd() * 6.28), o = onDome(dir, 0.93), N = 84, tone = rnd() * 0.9;
+  for (let k = 0; k < N; k++) {
+    const q = k / (N - 1), a = k * 2.39996, lean = 0.12 + 1.6 * pow(q, 0.75), len = S * (0.22 + 0.76 * pow(q, 0.8)), W = S * (0.05 + 0.1 * q);
+    surf(4, 6, (u, v) => {
+      const x = u * 2 - 1, w = W * pow(sin(PI * pow(mix(0.05, 0.99, v), 0.85)), 0.7), cup = w * 0.75 * x * x;
+      const r = S * 0.05 * q + len * v * sin(lean) - cup * cos(lean);
+      const z = S * 0.42 * (1 - q) + len * v * cos(lean) + cup * sin(lean);
+      return f(o, cos(a) * r - sin(a) * x * w, sin(a) * r + cos(a) * x * w, z);
+    }, DAHLIA, o, birth, tone);
+  }
+}
 function leaf(dir, L, birth) {
   const f = frame(dir, rnd() * 6.28), o = onDome(dir, 0.80), tone = rnd();
   surf(4, 8, (u, v) => {
@@ -164,14 +187,15 @@ const lilies = [[0.16, 1]];
 for (let i = 0; i < 5; i++) lilies.push([0.82 + 0.06 * (i % 2), i * 1.2566 + 0.35]);
 for (let i = 0; i < 6; i++) lilies.push([1.36, i * 1.0472 + 0.9]);
 const lilyDirs = lilies.map(([p, a]) => polar(p, a));
-lilies.forEach(([p], i) => lily(lilyDirs[i], 0.4 + rnd() * 0.05, bloomAt(p) + 0.4));
+lilies.forEach(([p], i) => (i === 0 || i % 2 === 0) ? dahlia(lilyDirs[i], 0.33 + rnd() * 0.03, bloomAt(p) + 0.4)
+                                                    : lily(lilyDirs[i], 0.4 + rnd() * 0.05, bloomAt(p) + 0.4));
 const N = 46;
 for (let i = 0; i < N; i++) {
   const y = 1 - (i + 0.5) / N * 1.03, p = Math.acos(y), d = polar(p, i * 2.39996);
   const near = max(...lilyDirs.map(l => l[0]*d[0] + l[1]*d[1] + l[2]*d[2]));
   if (near > 0.975) continue;                       // hidden behind a lily
   if (near > 0.952 && i % 3 === 0) { leaf(d, 0.4, bloomAt(p)); continue; }
-  rose(d, 0.215 + rnd() * 0.03, bloomAt(p), i % 4 === 1 ? 0.8 : rnd() * 0.45);
+  rose(d, 0.215 + rnd() * 0.03, bloomAt(p), i % 4 === 1 ? 0.8 : i % 2 === 0 ? 0.6 : rnd() * 0.42);
 }
 for (let i = 0; i < 26; i++) leaf(polar(0.4 + rnd() * 1.15, i * 2.39996 + 0.7), 0.34 + rnd() * 0.12, 2.6 + rnd());
 const FLOWER_COUNT = I.length;
@@ -191,7 +215,7 @@ surf(6, 8, (u, v) => { const a = u * 2 * PI, r = 0.017 * sin(PI * mix(0.05, 0.95
 const FLY_COUNT = I.length - FLOWER_COUNT;
 
 /* dust that settles into the bouquet + the butterfly's trail */
-const D = [], total = V.length / STRIDE, colors = { [PAPER]: [1,.68,.76], [ROSE]: [.9,.52,.52], [LILY]: [1,.5,.72], [LEAF]: [.35,.55,.32], [RIBBON]: [1,.9,.92] };
+const D = [], total = V.length / STRIDE, colors = { [PAPER]: [1,.68,.76], [ROSE]: [.9,.52,.52], [LILY]: [1,.5,.72], [DAHLIA]: [.8,.5,1], [LEAF]: [.35,.55,.32], [RIBBON]: [1,.9,.92] };
 for (let i = 0; i < 7000; i++) {
   const k = floor(rnd() * total) * STRIDE, c = colors[V[k + 8]];
   if (!c) continue;
@@ -219,7 +243,7 @@ out vec3 vN, vW; out vec2 vUV; out float vTone, vAge; flat out float vMat;
 void main(){
   vec3 p = aPos, n = aNor;
   vAge = uT - aBirth;
-  if (aMat > 7.5) {
+  if (aMat > 7.5 && aMat < 9.5) {
     float s = sign(p.x), c = cos(uFlap), k = sin(uFlap);
     if (aMat < 8.5) { p = vec3(s*abs(p.x)*c, p.y + abs(p.x)*k, p.z); n = vec3(-s*k, c, 0.0); }
     vAge = 9.0;
@@ -256,6 +280,8 @@ void main(){
   } else if (m == 2) {
     float cream = step(0.75, vTone), q = s;
     vec3 dk = mix(vec3(0.42, 0.13, 0.17), vec3(0.45, 0.31, 0.20), cream), lt = mix(vec3(0.90, 0.52, 0.52), vec3(0.93, 0.82, 0.64), cream);
+    float red = step(0.55, vTone)*(1.0 - cream);
+    dk = mix(dk, vec3(0.26, 0.01, 0.04), red); lt = mix(lt, vec3(0.88, 0.09, 0.15), red);
     c = mix(dk, lt, smoothstep(0.42, 1.0, q)*(0.8 + 0.4*fract(vTone*3.0)));
     li *= smoothstep(0.78, 1.1, depth)*0.6 + 0.6;
   } else if (m == 3) {
@@ -283,6 +309,11 @@ void main(){
     c = mix(c, vec3(0.03, 0.04, 0.10), smoothstep(0.78, 0.88, r + 0.06*a));
     if (r > 0.87 && abs(fract(a*7.0) - 0.5) < 0.17) c = vec3(0.9, 0.96, 1.0);
     li = 0.8 + 0.35*dif;
+  } else if (m == 11) {
+    c = mix(vec3(0.25, 0.04, 0.34), vec3(0.66, 0.24, 0.80), smoothstep(0.1, 0.7, s));
+    c = mix(c, vec3(0.95, 0.78, 1.0), smoothstep(0.62, 1.0, s + 0.12*abs(x)));
+    c *= 1.0 - 0.3*exp(-x*x*14.0)*(1.0 - s);
+    li = 0.5 + 0.62*dif;
   } else if (m == 9) c = vec3(0.16, 0.13, 0.15);
   c = c*li + spec*(m == 2 ? 0.08 : 0.2) + rim*c*0.18;
   o = vec4(clamp(c, 0.0, 1.0), vMat/16.0);
@@ -315,16 +346,16 @@ void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position
 /* one cell = 2x2 scene samples = one letter */
 const postFS = `#version 300 es
 precision highp float; precision highp int;
-uniform sampler2D uScene, uGlyph; uniform vec2 uCell; uniform int uLen[11]; uniform float uT; out vec4 o;
+uniform sampler2D uScene, uGlyph; uniform vec2 uCell; uniform int uLen[12]; uniform float uT; out vec4 o;
 void main(){
   ivec2 c = ivec2(floor(gl_FragCoord.xy/uCell)); vec3 col = vec3(0.0); float m = 0.0;
   for (int i = 0; i < 4; i++) { vec4 s = texelFetch(uScene, c*2 + ivec2(i & 1, i >> 1), 0); col += s.rgb*0.25; if (m == 0.0) m = s.a; }
   int k = int(m*16.0 + 0.5);
   if (k == 0) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
-  k = min(k, 10);
+  k = min(k, 11);
   vec2 f = fract(gl_FragCoord.xy/uCell); f.y = 1.0 - f.y;
   int ch = (c.x + c.y*3) % uLen[k];
-  float g = textureGrad(uGlyph, (vec2(ch, k) + f)/vec2(16.0, 11.0), vec2(1.0/uCell.x/16.0, 0.0), vec2(0.0, 1.0/uCell.y/11.0)).r;
+  float g = textureGrad(uGlyph, (vec2(ch, k) + f)/vec2(16.0, 12.0), vec2(1.0/uCell.x/16.0, 0.0), vec2(0.0, 1.0/uCell.y/12.0)).r;
   col = pow(col, vec3(0.86));
   o = vec4(k == 10 ? col*(0.25 + 1.1*g) : min(col*(0.80 + 0.75*g), 1.0), 1.0);
 }`;
@@ -354,7 +385,7 @@ const meshVAO = vao(V, STRIDE, [3, 3, 2, 1, 3, 1, 1], I), dustVAO = vao(D, 10, [
 /* letter atlas: one row per material */
 const glyphTex = gl.createTexture();
 {
-  const cw = 32, ch = 44, a = document.createElement('canvas'); a.width = cw * 16; a.height = ch * 11;
+  const cw = 32, ch = 44, a = document.createElement('canvas'); a.width = cw * 16; a.height = ch * 12;
   const g = a.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, a.width, a.height);
   g.fillStyle = '#fff'; g.font = 'bold 42px ui-monospace, Menlo, Consolas, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.direction = 'ltr';
@@ -425,10 +456,11 @@ function draw() {
     zoom += (mix(1, 0.44, close) - zoom) * k; pitch += (mix(0.36, 0.62, close) - pitch) * k;
   }
   const aspect = canvas.width / canvas.height, half = Math.tan(FOV / 2);
-  const dist = max(1.75 / half, 1.42 / (half * aspect) + 0.75) * zoom;
+  const dist = max(2.1 / half, 1.42 / (half * aspect) + 0.75) * zoom;
   const at = [0, mix(0.52, -0.16, smooth(0.4, 1, zoom)), 0];
   const eye = [at[0] + sin(yaw) * cos(pitch) * dist, at[1] + sin(pitch) * dist, at[2] + cos(yaw) * cos(pitch) * dist];
   const vp = viewProj(eye, at, aspect);
+  for (let i = 0; i < 4; i++) vp[i*4+1] += mix(0.2, 0.07, smooth(0.4, 1, zoom)) * vp[i*4+3];   // lift the bouquet to leave room for the note
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, fw, fh);
   gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
